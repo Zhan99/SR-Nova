@@ -41,13 +41,14 @@ jobs:
           secure_browser="$root/app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java"
           if [[ -f "$secure_browser" ]]; then
             python3 - "$secure_browser" <<'PY'
-          import pathlib, re, sys
+          import pathlib, sys
           path = pathlib.Path(sys.argv[1])
           source = path.read_text()
           fixed = source.replace('PROVIDERS.toArray(new String[0])', 'PROVIDERS')
+          if fixed == source and 'CustomTabsClient.getPackageName(activity,PROVIDERS,true)' not in source:
               raise SystemExit('Expected CustomTabs provider call was not found; refusing an unverified patch.')
           path.write_text(fixed)
-          print('Verified CustomTabs provider call:', next(line.strip() for line in fixed.splitlines() if 'CustomTabsClient.getPackageName' in line))
+          print('CustomTabs provider call:', next(line.strip() for line in fixed.splitlines() if 'CustomTabsClient.getPackageName' in line))
           PY
           fi
           test -f "$root/app/build.gradle"
