@@ -37,6 +37,15 @@ jobs:
             if [[ ${#candidates[@]} -ne 1 ]]; then echo 'Expected exactly one Android project.'; exit 1; fi
             root=$(realpath "$(dirname "${candidates[0]}")")
           fi
+          # Compatibility fix: AndroidX Browser's CustomTabsClient.getPackageName
+          # expects the provider list directly (List<String>), not a String array.
+          secure_browser="$root/app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java"
+          if [[ -f "$secure_browser" ]] && grep -Fq 'PROVIDERS.toArray(new String[0])' "$secure_browser"; then
+            sed -i 's/PROVIDERS\\.toArray(new String\\[0\\])/PROVIDERS/' "$secure_browser"
+          fi
+          if [[ -f "$secure_browser" ]]; then
+            grep -F 'CustomTabsClient.getPackageName(activity,PROVIDERS,true)' "$secure_browser"
+          fi
           test -f "$root/app/build.gradle"
           test -f "$root/app/src/main/AndroidManifest.xml"
           grep -F "applicationId 'com.srcreation.novabrowser'" "$root/app/build.gradle"
