@@ -37,14 +37,19 @@ jobs:
             if [[ ${#candidates[@]} -ne 1 ]]; then echo 'Expected exactly one Android project.'; exit 1; fi
             root=$(realpath "$(dirname "${candidates[0]}")")
           fi
-          # Compatibility fix: AndroidX Browser's CustomTabsClient.getPackageName
-          # expects the provider list directly (List<String>), not a String array.
+          # AndroidX Browser expects List<String> for the provider argument.
           secure_browser="$root/app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java"
-          if [[ -f "$secure_browser" ]] && grep -Fq 'PROVIDERS.toArray(new String[0])' "$secure_browser"; then
-            sed -i 's/PROVIDERS\\.toArray(new String\\[0\\])/PROVIDERS/' "$secure_browser"
-          fi
           if [[ -f "$secure_browser" ]]; then
-            grep -F 'CustomTabsClient.getPackageName(activity,PROVIDERS,true)' "$secure_browser"
+            python3 - "$secure_browser" <<'PY'
+          import pathlib, re, sys
+          path = pathlib.Path(sys.argv[1])
+          source = path.read_text()
+          fixed, count = re.subn(r'PROVIDERS\\.toArray\\(new String\\[0\\]\\)', 'PROVIDERS', source)
+          if count == 0 and 'CustomTabsClient.getPackageName(activity,PROVIDERS,true)' not in fixed:
+              raise SystemExit('Expected CustomTabs provider call was not found; refusing an unverified patch.')
+          path.write_text(fixed)
+          print('Verified CustomTabs provider call:', next(line.strip() for line in fixed.splitlines() if 'CustomTabsClient.getPackageName' in line))
+          PY
           fi
           test -f "$root/app/build.gradle"
           test -f "$root/app/src/main/AndroidManifest.xml"
