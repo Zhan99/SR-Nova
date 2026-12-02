@@ -1,4 +1,4 @@
-name: Build SR Nova Browser Lite APK
+name: Build SR Nova Browser Lite 1.6 APK
 on:
   workflow_dispatch:
   push:
@@ -37,42 +37,10 @@ jobs:
             if [[ ${#candidates[@]} -ne 1 ]]; then echo 'Expected exactly one Android project.'; exit 1; fi
             root=$(realpath "$(dirname "${candidates[0]}")")
           fi
-          # AndroidX Browser expects List<String> for the provider argument.
-          secure_browser="$root/app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java"
-          if [[ -f "$secure_browser" ]]; then
-            python3 - "$secure_browser" <<'PY'
-          import pathlib, sys
-          path = pathlib.Path(sys.argv[1])
-          source = path.read_text()
-          fixed = source.replace('PROVIDERS.toArray(new String[0])', 'PROVIDERS')
-          if fixed == source and 'CustomTabsClient.getPackageName(activity,PROVIDERS,true)' not in source:
-              raise SystemExit('Expected CustomTabs provider call was not found; refusing an unverified patch.')
-          path.write_text(fixed)
-          print('CustomTabs provider call:', next(line.strip() for line in fixed.splitlines() if 'CustomTabsClient.getPackageName' in line))
-          PY
-          fi
           test -f "$root/app/build.gradle"
           test -f "$root/app/src/main/AndroidManifest.xml"
           grep -F "applicationId 'com.srcreation.novabrowser'" "$root/app/build.gradle"
           echo "root=$root" >> "$GITHUB_OUTPUT"
-      - name: Inspect browser, authentication and permission implementation
-        working-directory: ${{ steps.project.outputs.root }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          echo '=== SOURCE FILES ==='
-          find app/src/main -type f | sort
-          echo '=== WEBVIEW / AUTH / PERMISSION REFERENCES ==='
-          grep -RniE 'WebView|WebChromeClient|WebViewClient|Google|Gmail|CustomTabs|onShowFileChooser|onPermissionRequest|requestPermissions|ActivityResult|CookieManager|setDomStorageEnabled|setJavaScriptEnabled' app/src/main --include='*.java' --include='*.kt' --include='*.xml' || true
-          echo '=== GOOGLE LOGIN ROUTING ==='
-          for f in app/src/main/java/com/srcreation/novabrowser/GoogleLinks.java app/src/main/java/com/srcreation/novabrowser/SessionRules.java app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java app/src/main/java/com/srcreation/novabrowser/BrowserActivity.java; do
-            echo "--- $f ---"
-            sed -n '1,280p' "$f"
-          done
-          echo '=== MANIFEST ==='
-          cat app/src/main/AndroidManifest.xml
-          echo '=== APP DEPENDENCIES ==='
-          sed -n '/dependencies[[:space:]]*{/,/^[[:space:]]*}/p' app/build.gradle
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -126,19 +94,27 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/sr-build-logs"
-          gradle --no-daemon --console=plain --stacktrace :app:compile${{ matrix.edition }}ReleaseJavaWithJavac 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/compile.log"
+          if ! gradle --no-daemon --console=plain --stacktrace -Dorg.gradle.warning.mode=all :app:compile${{ matrix.edition }}ReleaseJavaWithJavac 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/compile.log"; then
+            echo '--- Compiler diagnostics (first errors) ---'
+            grep -n -A5 -B5 -E 'error:|cannot find symbol|incompatible types|does not override|cannot be applied|What went wrong' "$RUNNER_TEMP/sr-build-logs/compile.log" | head -n 180 || true
+            exit 1
+          fi
       - name: Build optimized APK (R8 and resource shrinking)
         working-directory: ${{ steps.project.outputs.root }}
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/sr-build-logs"
-          gradle --no-daemon --console=plain --stacktrace :app:assemble${{ matrix.edition }}Release 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/build.log"
+          if ! gradle --no-daemon --console=plain --stacktrace :app:assemble${{ matrix.edition }}Release 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/build.log"; then
+            echo '--- APK build diagnostics (first errors) ---'
+            grep -n -A5 -B5 -E 'error:|cannot find symbol|Execution failed|What went wrong|Caused by:' "$RUNNER_TEMP/sr-build-logs/build.log" | head -n 180 || true
+            exit 1
+          fi
       - name: Upload compiler diagnostics on failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-Lite-Build-Logs
+          name: SR-Nova-Browser-Lite-1.6-Build-Logs
           path: ${{ runner.temp }}/sr-build-logs/
           if-no-files-found: ignore
           retention-days: 14
@@ -160,7 +136,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-Lite-APK
+          name: SR-Nova-Browser-Lite-1.6-APK
           path: ${{ runner.temp }}/sr-apk/
           if-no-files-found: error
           retention-days: 30
