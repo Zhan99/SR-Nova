@@ -55,6 +55,19 @@ jobs:
           test -f "$root/app/src/main/AndroidManifest.xml"
           grep -F "applicationId 'com.srcreation.novabrowser'" "$root/app/build.gradle"
           echo "root=$root" >> "$GITHUB_OUTPUT"
+      - name: Inspect browser, authentication and permission implementation
+        working-directory: ${{ steps.project.outputs.root }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo '=== SOURCE FILES ==='
+          find app/src/main -type f | sort
+          echo '=== WEBVIEW / AUTH / PERMISSION REFERENCES ==='
+          grep -RniE 'WebView|WebChromeClient|WebViewClient|Google|Gmail|CustomTabs|onShowFileChooser|onPermissionRequest|requestPermissions|ActivityResult|CookieManager|setDomStorageEnabled|setJavaScriptEnabled' app/src/main --include='*.java' --include='*.kt' --include='*.xml' || true
+          echo '=== MANIFEST ==='
+          cat app/src/main/AndroidManifest.xml
+          echo '=== APP DEPENDENCIES ==='
+          sed -n '/dependencies[[:space:]]*{/,/^[[:space:]]*}/p' app/build.gradle
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
