@@ -1,4 +1,4 @@
-name: Build SR Nova Browser Lite 1.8 APK
+name: Build SR Nova Browser Lite 1.9 APK
 on:
   workflow_dispatch:
   push:
@@ -136,7 +136,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-Lite-1.8-Build-Logs
+          name: SR-Nova-Browser-Lite-1.9-Build-Logs
           path: ${{ runner.temp }}/sr-build-logs/
           if-no-files-found: ignore
           retention-days: 14
@@ -154,6 +154,17 @@ jobs:
           "$ANDROID_HOME/build-tools/34.0.0/aapt" dump badging "$RUNNER_TEMP/sr-apk/SR-Nova-Browser-$EDITION.apk" | grep -F "package: name='com.srcreation.novabrowser'"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify "$RUNNER_TEMP/sr-apk/SR-Nova-Browser-$EDITION.apk"
           "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --print-certs "$RUNNER_TEMP/sr-apk/SR-Nova-Browser-$EDITION.apk" | tee "$RUNNER_TEMP/sr-apk/ANDROID-OAUTH-SHA1.txt"
+          sha1="$(awk -F': ' '/certificate SHA-1 digest:/ {print $NF; exit}' "$RUNNER_TEMP/sr-apk/ANDROID-OAUTH-SHA1.txt")"
+          sha256="$(awk -F': ' '/certificate SHA-256 digest:/ {print $NF; exit}' "$RUNNER_TEMP/sr-apk/ANDROID-OAUTH-SHA1.txt")"
+          test -n "$sha1"
+          cat > "$RUNNER_TEMP/sr-apk/OAUTH-REGISTRATION.txt" <<EOF
+          Android OAuth registration for this exact APK
+          Package: com.srcreation.novabrowser
+          SHA-1: $sha1
+          SHA-256: $sha256
+          Create an Android OAuth client in the same Google Cloud project where Gmail API is enabled.
+          Use the exact package and SHA-1 above. The in-app Gmail page also displays the installed APK identity.
+          EOF
           if [[ -n "${SR_RELEASE_KEYSTORE:-}" ]]; then
             echo "Persistent GitHub Actions release keystore" > "$RUNNER_TEMP/sr-apk/SIGNING-MODE.txt"
           else
@@ -162,11 +173,11 @@ jobs:
           (cd "$RUNNER_TEMP/sr-apk" && sha256sum "SR-Nova-Browser-$EDITION.apk" > SHA256SUMS.txt)
           python3 "$PROJECT_ROOT/tests/apk_size_report.py" "$RUNNER_TEMP/sr-apk/SR-Nova-Browser-$EDITION.apk" "$FLAVOR" | tee "$RUNNER_TEMP/sr-apk/APK-size.txt"
           cat "$RUNNER_TEMP/sr-apk/APK-size.txt" >> "$GITHUB_STEP_SUMMARY"
-          echo "Android OAuth SHA-1 fingerprint is included in ANDROID-OAUTH-SHA1.txt; register it in the Google Cloud Android OAuth client before Gmail API testing." >> "$GITHUB_STEP_SUMMARY"
+          echo "Exact Android OAuth package and SHA-1 are included in OAUTH-REGISTRATION.txt; register them in the same Google Cloud project before Gmail API testing." >> "$GITHUB_STEP_SUMMARY"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-Lite-1.8-APK
+          name: SR-Nova-Browser-Lite-1.9-APK
           path: ${{ runner.temp }}/sr-apk/
           if-no-files-found: error
           retention-days: 30
