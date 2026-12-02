@@ -1,4 +1,4 @@
-name: Build SR Nova Browser APK
+name: Build SR Nova Browser Lite APK
 on:
   workflow_dispatch:
   push:
@@ -15,8 +15,6 @@ jobs:
         include:
           - edition: Lite
             folder: lite
-          - edition: Full
-            folder: full
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -96,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/sr-build-logs"
-          gradle --no-daemon --console=plain :app:compile${{ matrix.edition }}ReleaseJavaWithJavac 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/compile.log"
+          gradle --no-daemon --console=plain --stacktrace :app:compile${{ matrix.edition }}ReleaseJavaWithJavac 2>&1 | tee "$RUNNER_TEMP/sr-build-logs/compile.log"
       - name: Build optimized APK (R8 and resource shrinking)
         working-directory: ${{ steps.project.outputs.root }}
         shell: bash
@@ -108,7 +106,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-${{ matrix.edition }}-Build-Logs
+          name: SR-Nova-Browser-Lite-Build-Logs
           path: ${{ runner.temp }}/sr-build-logs/
           if-no-files-found: ignore
           retention-days: 14
@@ -130,7 +128,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: SR-Nova-Browser-${{ matrix.edition }}-APK
+          name: SR-Nova-Browser-Lite-APK
           path: ${{ runner.temp }}/sr-apk/
           if-no-files-found: error
           retention-days: 30
