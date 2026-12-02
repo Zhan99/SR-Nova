@@ -64,6 +64,11 @@ jobs:
           find app/src/main -type f | sort
           echo '=== WEBVIEW / AUTH / PERMISSION REFERENCES ==='
           grep -RniE 'WebView|WebChromeClient|WebViewClient|Google|Gmail|CustomTabs|onShowFileChooser|onPermissionRequest|requestPermissions|ActivityResult|CookieManager|setDomStorageEnabled|setJavaScriptEnabled' app/src/main --include='*.java' --include='*.kt' --include='*.xml' || true
+          echo '=== GOOGLE LOGIN ROUTING ==='
+          for f in app/src/main/java/com/srcreation/novabrowser/GoogleLinks.java app/src/main/java/com/srcreation/novabrowser/SessionRules.java app/src/main/java/com/srcreation/novabrowser/SecureGoogleBrowser.java app/src/main/java/com/srcreation/novabrowser/BrowserActivity.java; do
+            echo "--- $f ---"
+            sed -n '1,280p' "$f"
+          done
           echo '=== MANIFEST ==='
           cat app/src/main/AndroidManifest.xml
           echo '=== APP DEPENDENCIES ==='
